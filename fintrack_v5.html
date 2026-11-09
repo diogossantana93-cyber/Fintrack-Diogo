@@ -550,6 +550,7 @@ input,select,button{font-family:var(--ff)}
       <button class="cp-tab" id="cp-tab-av" onclick="cpTab('av')">📝 Avulsas</button>
     </div>
     <div id="cp-sec-rec">
+      <div style="font-size:11px;color:var(--su);padding:2px 2px 10px;line-height:1.5">📌 Os compromissos fixos aparecem como <b>previstos</b> em todos os meses (Dashboard, Lançamentos, Reembolsos e relatórios). Conta que muda de valor? Toque em ✎ para ajustar só aquele mês, ou marque “varia todo mês” ao cadastrar.</div>
       <div id="cp-rec-list"></div>
       <div class="sec">+ Novo Compromisso Fixo</div>
       <div class="card">
@@ -564,6 +565,12 @@ input,select,button{font-family:var(--ff)}
           <div class="fg"><label class="fl">Categoria</label><select class="fc" id="rec-cat"></select></div>
           <div class="fg"><label class="fl">Dia do mês</label>
             <input class="fc" id="rec-dia" type="number" min="1" max="31" placeholder="5"></div>
+        </div>
+        <div class="fg2">
+          <div class="fg"><label class="fl">Pago como / cartão</label><select class="fc" id="rec-forma"></select></div>
+          <div class="fg"><label class="fl">Começa em</label><select class="fc" id="rec-inicio"></select></div>
+          <div class="fg"><label class="fl">Valor varia todo mês?</label>
+            <label style="display:flex;align-items:center;gap:8px;font-size:12px;padding:10px 0;color:var(--su)"><input type="checkbox" id="rec-variavel"> Sim (água, luz…) — usa o último valor pago como estimativa</label></div>
         </div>
         <button class="btnp" onclick="salvarRecorrente()">✓ Cadastrar</button>
       </div>
@@ -599,7 +606,7 @@ input,select,button{font-family:var(--ff)}
     <div class="sec">A Receber — <span id="reimb-mesnome"></span></div>
     <div class="k2">
       <div class="k grn"><div class="kl">Neste Mês</div><div class="kv green" id="reimb-total-mes">—</div></div>
-      <div class="k"><div class="kl">Total Geral</div><div class="kv" id="reimb-total-geral">—</div></div>
+      <div class="k"><div class="kl">Total Geral (já lançado)</div><div class="kv" id="reimb-total-geral">—</div></div>
     </div>
     <div id="reimb-cards"></div>
     <div class="sec">Recebido Neste Mês</div>
@@ -775,6 +782,13 @@ input,select,button{font-family:var(--ff)}
       <button onclick="exportarBackup()" style="width:100%;padding:13px;margin-bottom:8px;background:var(--s2);border:1px solid var(--b1);color:var(--tx);border-radius:var(--r);font-size:14px;font-weight:700;font-family:var(--ff);cursor:pointer">⬇️ Exportar backup (.json)</button>
       <button onclick="el('import-backup-input').click()" style="width:100%;padding:13px;background:var(--s2);border:1px solid var(--b1);color:var(--tx);border-radius:var(--r);font-size:14px;font-weight:700;font-family:var(--ff);cursor:pointer">⬆️ Importar backup (.json)</button>
       <input type="file" id="import-backup-input" accept="application/json" style="display:none" onchange="importarBackup(event)">
+    </div>
+    <!-- IMPORTAR LANÇAMENTOS -->
+    <div class="sec">Importar lançamentos (faturas)</div>
+    <div class="card">
+      <div style="font-size:12px;color:var(--su);margin-bottom:12px;line-height:1.5">Carrega várias despesas de uma vez a partir de um arquivo <b>.csv</b> (colunas: <i>data; descricao; valor; cartao; responsavel; categoria; parcela; mes</i>) ou <b>.json</b>. Só <b>adiciona</b> — não apaga nada e ignora itens que já existem. Você revisa o resumo antes de confirmar.</div>
+      <button onclick="el('import-lanc-input').click()" style="width:100%;padding:13px;background:var(--s2);border:1px solid var(--b1);color:var(--tx);border-radius:var(--r);font-size:14px;font-weight:700;font-family:var(--ff);cursor:pointer">📥 Importar lançamentos (.csv / .json)</button>
+      <input type="file" id="import-lanc-input" accept=".csv,.json,text/csv,application/json" style="display:none" onchange="importarLancamentos(event)">
     </div>
     <!-- RESET -->
     <div class="card" style="border-color:rgba(248,113,113,.3);background:rgba(248,113,113,.05)">
@@ -962,6 +976,10 @@ input,select,button{font-family:var(--ff)}
         <label class="fl">Mês</label>
         <select class="fc" id="ql-mes"></select>
       </div>
+      <div class="fg">
+        <label class="fl">Dia do vencimento</label>
+        <input class="fc" id="ql-dia" type="number" min="1" max="31" inputmode="numeric" placeholder="Ex: 10">
+      </div>
       <div class="fg" style="display:flex;align-items:center;gap:8px;margin-top:2px">
         <input type="checkbox" id="ql-parcelado" onchange="qlToggleParcelado()" style="width:16px;height:16px">
         <label class="fl" style="margin:0" for="ql-parcelado">É parcelado?</label>
@@ -1060,7 +1078,7 @@ function mesIdx(k) { return MESES_SEQ.indexOf(k); }
 // setembro criado em agosto ficava marcado "projeção" pra sempre, mesmo depois
 // que setembro virasse o mês corrente de verdade. Use esta função em vez de
 // ler r.proj diretamente.
-function ehProjecao(r) { return mesIdx(r.mes) > mesIdx(mesAtual()); }
+function ehProjecao(r) { return !!r._prev || mesIdx(r.mes) > mesIdx(mesAtual()); }
 function mesLabel(k) {
   const [m, y] = k.split("/");
   return y === "26" ? m : m + " '" + y;
@@ -1287,6 +1305,9 @@ function normalizeState(s) {
   if (!s.contasAvulsas) s.contasAvulsas = [];
   if (!s.recorrentes) s.recorrentes = [];
   if (!s.recorrentesPagos) s.recorrentesPagos = [];
+  if (!s.recorrentesAjustes) s.recorrentesAjustes = {};
+  // Compromissos fixos antigos não tinham "início": passam a valer a partir do mês atual
+  s.recorrentes.forEach(r => { if (!r.inicio) r.inicio = mesAtual(); });
   if (!s.rendaExtra) s.rendaExtra = {};
   if (!Array.isArray(s.lancamentos)) s.lancamentos = [];
   if (typeof s.salary !== 'number') s.salary = 0;
@@ -1367,6 +1388,98 @@ function exportarBackup() {
   toast('Backup exportado ✓');
 }
 
+// ── IMPORTAÇÃO ADITIVA DE LANÇAMENTOS (CSV/JSON) ─────────────────
+function _parseValorBR(v) {
+  if (typeof v === 'number') return v;
+  let t = String(v || '').replace(/[R$\s]/g, '');
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+  return parseFloat(t);
+}
+function _parseDataBR(d) {
+  const t = String(d || '').trim();
+  let m = t.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+  if (m) return `${m[3].length === 2 ? '20' + m[3] : m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  return null;
+}
+function parseLinhasImport(texto, nome) {
+  if (/\.json$/i.test(nome) || /^\s*[\[{]/.test(texto)) {
+    const j = JSON.parse(texto);
+    return Array.isArray(j) ? j : (j.lancamentos || []);
+  }
+  const linhas = texto.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim());
+  if (linhas.length < 2) return [];
+  const sep = linhas[0].includes(';') ? ';' : linhas[0].includes('\t') ? '\t' : ',';
+  const cab = linhas[0].split(sep).map(c => normDesc(c).replace(/ /g, ''));
+  return linhas.slice(1).map(l => {
+    const cols = l.split(sep).map(c => c.trim().replace(/^"|"$/g, ''));
+    const o = {}; cab.forEach((c, i) => o[c] = cols[i]); return o;
+  });
+}
+function importarLancamentos(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const brutas = parseLinhasImport(e.target.result, file.name);
+      const pick = (o, ...ks) => { for (const k of ks) if (o[k] !== undefined && o[k] !== '') return o[k]; return ''; };
+      const novos = [], pulados = []; const erros = [];
+      const grupos = {};
+      const temColFuturas = brutas.some(o => String(pick(o, 'futuras', 'restantes')) !== '');
+      const gerarFuturasGlobal = !temColFuturas && brutas.some(o => /^\d+\/\d+$/.test(String(pick(o, 'parcela')))) &&
+        confirm('Algumas linhas são parceladas (ex.: 2/5).\n\nOK = criar também as parcelas restantes nos meses seguintes\nCancelar = lançar só a parcela desta fatura');
+      brutas.forEach((o, n) => {
+        const desc = String(pick(o, 'descricao', 'desc', 'descrição', 'estabelecimento')).trim();
+        const val = _parseValorBR(pick(o, 'valor', 'val'));
+        const data = _parseDataBR(pick(o, 'data'));
+        if (!desc || !val || !data) { erros.push(`linha ${n + 2}`); return; }
+        let mes = String(pick(o, 'mes', 'mês', 'fatura')).trim() || dataToMes(data);
+        if (mesIdx(mes) < 0) { erros.push(`linha ${n + 2} (mês "${mes}" inválido)`); return; }
+        const cartao = String(pick(o, 'cartao', 'cartão', 'cartaocredito')).trim() || 'Nubank';
+        const pgto = ['Pix', 'Dinheiro', 'Boleto'].includes(cartao) ? cartao : (String(pick(o, 'pgto', 'forma')) || 'Crédito');
+        const resp = String(pick(o, 'responsavel', 'responsável', 'resp')).trim() || 'Diogo';
+        const cat = String(pick(o, 'categoria', 'cat')).trim() || (S.cfg.cats.includes('Outros') ? 'Outros' : S.cfg.cats[0]);
+        const pm = String(pick(o, 'parcela')).match(/^(\d+)\/(\d+)$/);
+        const pAtual = pm ? parseInt(pm[1], 10) : 1, pTot = pm ? parseInt(pm[2], 10) : 1;
+        const gid = pTot > 1 ? uid() : null;
+        const futLinha = String(pick(o, 'futuras', 'restantes'));
+        const gerarFuturas = futLinha !== '' ? /^(s|sim|1|true)/i.test(futLinha) : gerarFuturasGlobal;
+        const ate = gerarFuturas ? pTot : pAtual;
+        for (let pn = pAtual; pn <= ate; pn++) {
+          const mesP = addMeses(mes, pn - pAtual);
+          if (!mesP) break;
+          const item = { id: uid(), mes: mesP, data: pn === pAtual ? data : dataNoMes(data, mesP), desc, cat, val: r2(val), resp, pgto, cartao,
+            parcela: `${pn}/${pTot}`, proj: mesIdx(mesP) > mesIdx(mesAtual()), grupoId: gid, criadoEm: new Date().toISOString(), conferido: false };
+          const existe = S.lancamentos.some(l => l.mes === item.mes && normDesc(l.desc) === normDesc(item.desc) &&
+            Math.abs(l.val - item.val) < 0.01 && (l.cartao || l.pgto) === (item.cartao || item.pgto) && l.parcela === item.parcela) ||
+            novos.some(l => l.mes === item.mes && normDesc(l.desc) === normDesc(item.desc) && Math.abs(l.val - item.val) < 0.01 && l.cartao === item.cartao && l.parcela === item.parcela && l.data === item.data && false);
+          (existe ? pulados : novos).push(item);
+        }
+      });
+      if (!novos.length && !pulados.length) throw new Error('Nenhuma linha válida encontrada' + (erros.length ? ' (' + erros.slice(0, 5).join(', ') + ')' : ''));
+      const total = novos.reduce((a, l) => a + l.val, 0);
+      const porMes = {}; novos.forEach(l => porMes[l.mes] = (porMes[l.mes] || 0) + l.val);
+      const resumo = Object.entries(porMes).map(([m, v]) => `${mesLabel(m)}: ${fmt(v)}`).join('\n');
+      if (!confirm(`Importar ${novos.length} lançamento(s) — ${fmt(total)}\n${resumo}\n\n${pulados.length} já existiam (ignorados)` + (erros.length ? `\n${erros.length} linha(s) com problema: ${erros.slice(0, 5).join(', ')}` : '') + `\n\nConfirmar?`)) return;
+      novos.forEach(l => {
+        S.lancamentos.push(l);
+        if (l.cartao && !S.cfg.cartoes.includes(l.cartao)) S.cfg.cartoes.push(l.cartao);
+        if (l.resp && !S.cfg.resps.includes(l.resp)) S.cfg.resps.push(l.resp);
+        if (l.cat && !S.cfg.cats.includes(l.cat)) S.cfg.cats.push(l.cat);
+      });
+      S.cfg.cartoes.sort(); S.cfg.resps.sort(); S.cfg.cats.sort();
+      saveSt(); populateLancFiltros(); populateNovo(); refreshSeletoresCfg(); rCfg(); refreshCurrentScreen();
+      toast(`✓ ${novos.length} lançamentos importados`);
+    } catch (err) {
+      alert('Não foi possível importar: ' + err.message);
+    } finally {
+      event.target.value = '';
+    }
+  };
+  reader.readAsText(file);
+}
+
 function importarBackup(event) {
   const file = event.target.files[0];
   if (!file) return;
@@ -1432,6 +1545,111 @@ function getMesesAtivos() {
   return MESES_SEQ.filter(k => seen.has(k));
 }
 function byM(mes) { return S.lancamentos.filter(r => r.mes === mes); }
+
+// ── PREVISTOS ─────────────────────────────────────────────────────
+// Compromissos fixos ativos e contas avulsas ainda NÃO pagas aparecem em cada
+// mês como lançamentos "virtuais" (r._prev = true). Não são gravados em
+// S.lancamentos: quando o usuário clica em "Pagar", o previsto some e entra o
+// lançamento real no lugar (sem dupla contagem).
+function mesToIso(mes, dia) {
+  const [m, y] = mes.split('/');
+  const mi = MN.indexOf(m);
+  if (mi < 0) return null;
+  const ult = new Date(2000 + parseInt(y, 10), mi + 1, 0).getDate();
+  const d = Math.min(Math.max(parseInt(dia, 10) || 1, 1), ult);
+  return `${2000 + parseInt(y, 10)}-${String(mi + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+// Mantém o DIA de uma data, mas dentro do mês informado (ex.: 2026-11-05 + Dez/26 -> 2026-12-05)
+function dataNoMes(data, mes) {
+  const dia = data ? parseInt(String(data).split('-')[2], 10) : 1;
+  return mesToIso(mes, dia || 1);
+}
+function ajusteRecKey(recId, mes) { return recId + '::' + mes; }
+// Valor previsto de um compromisso num mês: ajuste manual > (se variável) último valor pago > valor padrão
+function valorPrevistoRec(rec, mes) {
+  const aj = (S.recorrentesAjustes || {})[ajusteRecKey(rec.id, mes)];
+  if (typeof aj === 'number') return { val: aj, origem: 'ajustado' };
+  if (rec.variavel) {
+    const pagos = (S.recorrentesPagos || []).filter(p => p.recId === rec.id)
+      .sort((a, b) => mesIdx(b.mes) - mesIdx(a.mes));
+    if (pagos.length) return { val: pagos[0].val, origem: 'estimado' };
+    return { val: rec.val, origem: 'estimado' };
+  }
+  return { val: rec.val, origem: 'padrao' };
+}
+function recVigenteNoMes(rec, mes) {
+  if (!rec.ativo) return false;
+  const i = mesIdx(mes);
+  if (i < 0) return false;
+  if (rec.inicio && mesIdx(rec.inicio) >= 0 && i < mesIdx(rec.inicio)) return false;
+  return true;
+}
+function normDesc(t) {
+  return (t || '').toString().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+}
+// Já existe um lançamento REAL neste mês que é este compromisso? (ex.: assinatura lançada
+// direto no cartão). Evita contar duas vezes. Compara a descrição (igual ou contida).
+function lancamentoCorrespondente(rec, mes) {
+  const a = normDesc(rec.desc);
+  if (a.length < 3) return null;
+  const vinc = new Set((S.recorrentesPagos || []).map(p => p.lancId));
+  return byM(mes).find(l => {
+    if (vinc.has(l.id)) return false;
+    const b = normDesc(l.desc);
+    if (b.length < 3) return false;
+    if (b === a) return true;
+    // mesmas palavras em outra ordem, ou todas as palavras de um estão no outro
+    const ta = a.split(' '), tb = b.split(' ');
+    const [menor, maior] = ta.length <= tb.length ? [ta, tb] : [tb, ta];
+    return menor.join('').length >= 5 && menor.every(t => maior.includes(t));
+  }) || null;
+}
+// "Boleto|", "Pix|", "Crédito|Nubank"… → { pgto, cartao }
+function parseForma(v) {
+  const [pgto, cartao] = (v || 'Boleto|').split('|');
+  return { pgto: pgto || 'Boleto', cartao: cartao || null };
+}
+function formaLabel(rec) {
+  const pg = rec.pgto || 'Boleto';
+  return rec.cartao && rec.cartao !== pg ? `${pg} · ${rec.cartao}` : pg;
+}
+function formaOpcoes() {
+  const ops = ['Boleto|', 'Pix|', 'Dinheiro|'];
+  (S.cfg.cartoes || []).filter(c => !['Pix', 'Dinheiro', 'Boleto'].includes(c)).forEach(c => {
+    ops.push('Crédito|' + c); ops.push('Débito|' + c);
+  });
+  return ops;
+}
+function fillForma(id, atual) {
+  const e = el(id); if (!e) return;
+  e.innerHTML = '';
+  formaOpcoes().forEach(v => {
+    const o = document.createElement('option'); o.value = v;
+    const f = parseForma(v); o.text = f.cartao ? `${f.pgto} — ${f.cartao}` : f.pgto;
+    e.appendChild(o);
+  });
+  if (atual) e.value = atual;
+}
+function getPrevistos(mes) {
+  const out = [];
+  (S.recorrentes || []).forEach(rec => {
+    if (!recVigenteNoMes(rec, mes)) return;
+    if ((S.recorrentesPagos || []).some(p => p.recId === rec.id && p.mes === mes)) return;
+    if (lancamentoCorrespondente(rec, mes)) return;   // já lançado direto (ex.: no cartão)
+    const pv = valorPrevistoRec(rec, mes);
+    out.push({ id: 'prev::' + rec.id + '::' + mes, mes, data: mesToIso(mes, rec.dia),
+      desc: rec.desc, cat: rec.cat, val: pv.val, resp: rec.pessoa, pgto: rec.pgto || 'Boleto', cartao: rec.cartao || null,
+      parcela: '1/1', _prev: true, _tipo: 'rec', _recId: rec.id, _origem: pv.origem });
+  });
+  (S.contasAvulsas || []).filter(c => c.mes === mes && !c.pago).forEach(c => {
+    out.push({ id: 'prev::av::' + c.id, mes, data: dataNoMes(c.data, mes),
+      desc: c.desc, cat: c.cat, val: c.val, resp: c.pessoa, pgto: 'Previsto', cartao: null,
+      parcela: c.parcela || '1/1', _prev: true, _tipo: 'av', _avId: c.id, _origem: 'padrao' });
+  });
+  return out;
+}
+// Lançamentos reais + previstos do mês (usar nas telas de análise/relatório)
+function byMP(mes) { return byM(mes).concat(getPrevistos(mes)); }
 function renda(mes) {
   return S.salary + ((S.rendaExtra[mes]||[]).reduce((a,r) => a+r.val, 0));
 }
@@ -1572,13 +1790,13 @@ function renderDash(mes) {
   setText("d-mesnome", mesLabel(mes));
   renderUltimaAtividade();
 
-  const dados = byM(mes);
-  const gastosTotal = sumV(dados);           // total desembolsado (cartão)
-  const meuGasto = sumMinha(dados);          // só minha parte real
-  // contas a pagar do mês (recorrentes pendentes + avulsas não pagas)
-  const contasMes = typeof _getContasPendentesNoMes === 'function'
-    ? _getContasPendentesNoMes(mes).reduce((a,c)=>a+c.val, 0) : 0;
-  const meuGastoTotal = meuGasto + contasMes;
+  const dadosReais = byM(mes);
+  const previstos = getPrevistos(mes);
+  const dados = dadosReais.concat(previstos);   // real + previsto
+  const gastosTotal = sumV(dadosReais);          // total já desembolsado (cartão etc.)
+  const meuGasto = sumMinha(dados);              // minha parte (real + previsto)
+  const contasMes = sumMinha(previstos);         // minha parte ainda prevista
+  const meuGastoTotal = meuGasto;
   const rd = renda(mes);
   const saldo = rd - meuGastoTotal;
   const pct = rd > 0 ? Math.min(meuGastoTotal/rd*100, 100) : 0;
@@ -1589,10 +1807,9 @@ function renderDash(mes) {
   setText("d-renda", fmt(rd));
   setText("d-glbl", isProjMes ? "Meus Gastos (previstos)" : "Meus Gastos");
   setText("d-gastos", fmt(meuGastoTotal));
-  const difCompartilhado = gastosTotal - meuGasto;
-  const difCompartilhado2 = gastosTotal - meuGasto;
-  setText("d-gastos-s", (difCompartilhado2 > 0.01 || contasMes > 0.01)
-    ? `de ${fmt(gastosTotal)} no cartão${contasMes>0.01?" + "+fmt(contasMes)+" a pagar":""}` 
+  const difCompartilhado = sumV(dadosReais) - sumMinha(dadosReais);
+  setText("d-gastos-s", (difCompartilhado > 0.01 || contasMes > 0.01)
+    ? `de ${fmt(gastosTotal)} já lançado${contasMes>0.01?" + "+fmt(contasMes)+" previsto":""}`
     : "100% seu");
   setText("d-saldo", fmt(saldo));
   const saldoEl = el("d-saldo");
@@ -1617,7 +1834,7 @@ function renderDash(mes) {
   // comparação com mês anterior
   const idxAtual = mesIdx(mes);
   const mesAnterior = idxAtual > 0 ? MESES_SEQ[idxAtual-1] : null;
-  const gastoAnterior = mesAnterior ? sumMinha(byM(mesAnterior)) : null;
+  const gastoAnterior = mesAnterior ? sumMinha(byMP(mesAnterior)) : null;
   let varTxt = "—", varCls = "";
   if (gastoAnterior && gastoAnterior > 0) {
     const variac = ((meuGasto - gastoAnterior) / gastoAnterior) * 100;
@@ -1717,8 +1934,8 @@ function renderChartDiario(mes, dados) {
 
 function renderChartHistorico(mesSel) {
   const ativos = getMesesAtivos();
-  const gastosMes = ativos.map(k => sumMinha(byM(k)));
-  const isP = ativos.map(k => byM(k).every(r => ehProjecao(r)));
+  const gastosMes = ativos.map(k => sumMinha(byMP(k)));
+  const isP = ativos.map(k => byMP(k).every(r => ehProjecao(r)));
 
   if (chInst.hist) chInst.hist.destroy();
   chInst.hist = new Chart(el("ch-historico"), {
@@ -1837,7 +2054,7 @@ function renderReimb(mes) {
   initReimbStrip();
   setText("reimb-mesnome", mesLabel(mes));
 
-  const dados = byM(mes);
+  const dados = byMP(mes);
   const devedores = calcDevedores(dados);
 
   // Subtrair o que já foi marcado como recebido NESTE mês
@@ -1875,8 +2092,8 @@ function renderReimb(mes) {
       d.className = "rcard";
       const itemsHtml = dadosP.items.map(it =>
         `<div style="display:flex;justify-content:space-between;font-size:11px;padding:5px 0;border-bottom:1px solid var(--b1)">
-          <span style="color:var(--su)">${escHtml(it.desc)}</span>
-          <span style="font-weight:600">${fmt(it._deve)}</span>
+          <span style="color:var(--su)">${escHtml(it.desc)}${it._prev ? ' <span style="color:var(--am);font-size:10px">· previsto</span>' : ''}</span>
+          <span style="font-weight:600">${it._prev && it._origem==='estimado' ? '~' : ''}${fmt(it._deve)}</span>
         </div>`
       ).join("");
       d.innerHTML = `<div class="rcard-hd">
@@ -1943,7 +2160,7 @@ function marcarRecebido(btn) {
 let _relatorioAtual = null; // { pessoa, mes, linhas, total }
 
 function montarRelatorioPessoa(pessoa, mes) {
-  const dados = byM(mes).filter(l => fracaoPessoa(pessoa, l.resp) > 0);
+  const dados = byMP(mes).filter(l => fracaoPessoa(pessoa, l.resp) > 0);
   const linhas = dados.map(l => {
     const partes = (l.parcela || "1/1").split("/");
     const parcelaAtual = parseInt(partes[0], 10) || 1;
@@ -1959,13 +2176,16 @@ function montarRelatorioPessoa(pessoa, mes) {
       compartilhado,
       dividioCom: outros,                       // com quem mais ela divide, se houver
       parcelaAtual, totalParcelas,
-      resp: l.resp
+      resp: l.resp,
+      previsto: !!l._prev,
+      estimado: !!l._prev && l._origem === 'estimado'
     };
   }).sort((a, b) => (a.data || "").localeCompare(b.data || ""));
   const total = linhas.reduce((a, r) => a + r.valorDividido, 0);
   const totalProprio = linhas.filter(r => !r.compartilhado).reduce((a, r) => a + r.valorDividido, 0);
   const totalCompartilhado = linhas.filter(r => r.compartilhado).reduce((a, r) => a + r.valorDividido, 0);
-  return { pessoa, mes, linhas, total, totalProprio, totalCompartilhado };
+  const totalPrevisto = linhas.filter(r => r.previsto).reduce((a, r) => a + r.valorDividido, 0);
+  return { pessoa, mes, linhas, total, totalProprio, totalCompartilhado, totalPrevisto };
 }
 
 function abrirRelatorioPessoa(btn) {
@@ -1980,7 +2200,8 @@ function abrirRelatorioPessoa(btn) {
     const resumo = `<div style="display:flex;justify-content:space-between;font-size:11px;color:var(--su);padding:8px 0;border-bottom:1px solid var(--b1);margin-bottom:4px">
         <span>Despesas próprias: ${fmt(_relatorioAtual.totalProprio)}</span>
         <span>Parte em compartilhadas: ${fmt(_relatorioAtual.totalCompartilhado)}</span>
-      </div>`;
+      </div>` + (_relatorioAtual.totalPrevisto > 0.01
+        ? `<div style="font-size:11px;color:var(--am);padding:6px 0">📌 Inclui ${fmt(_relatorioAtual.totalPrevisto)} em contas fixas ainda previstas</div>` : '');
     const linhasHtml = _relatorioAtual.linhas.map(r => {
       const dataFmt = r.data ? new Date(r.data + 'T00:00:00').toLocaleDateString('pt-BR') : '—';
       const subInfo = r.compartilhado
@@ -1994,8 +2215,8 @@ function abrirRelatorioPessoa(btn) {
         : `<span style="font-size:13px;font-weight:600">${fmt(r.valorDividido)}</span>`;
       return `<div style="display:flex;justify-content:space-between;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--b1)">
         <div style="flex:1;padding-right:8px">
-          <div style="font-size:13px;font-weight:600">${escHtml(r.desc)}</div>
-          <div style="font-size:11px;color:var(--su);margin-top:3px">${subInfo}</div>
+          <div style="font-size:13px;font-weight:600">${escHtml(r.desc)}${r.previsto ? ' <span style="font-size:10px;color:var(--am);font-weight:600">📌 previsto</span>' : ''}</div>
+          <div style="font-size:11px;color:var(--su);margin-top:3px">${subInfo}${r.estimado ? ' · valor estimado' : ''}</div>
         </div>
         ${valorLinha}
       </div>`;
@@ -2018,17 +2239,20 @@ function copiarRelatorioPessoa() {
   let txt = `🧾 *Fatura — ${r.pessoa}*\n📅 ${mesLabel(r.mes)}\n${linha}\n\n`;
   r.linhas.forEach(l => {
     const dataFmt = l.data ? new Date(l.data + 'T00:00:00').toLocaleDateString('pt-BR').slice(0, 5) : '—';
-    txt += `*${dataFmt}* — ${l.desc} _(${l.parcelaAtual}/${l.totalParcelas})_\n`;
+    const tag = l.previsto ? ' 📌 _previsto' + (l.estimado ? ' (estimado)' : '') + '_' : '';
+    txt += `*${dataFmt}* — ${l.desc} _(${l.parcelaAtual}/${l.totalParcelas})_${tag}\n`;
     if (l.compartilhado) {
       txt += `Total: ${fmt(l.valorTotal)} · dividido com ${l.dividioCom.join(', ')}\n`;
-      txt += `Você paga: *${fmt(l.valorDividido)}*\n\n`;
+      txt += `Você paga: *${l.estimado ? '~' : ''}${fmt(l.valorDividido)}*\n\n`;
     } else {
-      txt += `*${fmt(l.valorDividido)}*\n\n`;
+      txt += `*${l.estimado ? '~' : ''}${fmt(l.valorDividido)}*\n\n`;
     }
   });
   txt += `${linha}\n`;
   txt += `Despesas próprias: ${fmt(r.totalProprio)}\n`;
-  txt += `Parte em compartilhadas: ${fmt(r.totalCompartilhado)}\n\n`;
+  txt += `Parte em compartilhadas: ${fmt(r.totalCompartilhado)}\n`;
+  if (r.totalPrevisto > 0.01) txt += `📌 Inclui ${fmt(r.totalPrevisto)} de contas fixas previstas (sujeito a ajuste)\n`;
+  txt += `\n`;
   txt += `💰 *Total a pagar: ${fmt(r.total)}*`;
   navigator.clipboard.writeText(txt)
     .then(() => toast('Relatório copiado ✓'))
@@ -2490,20 +2714,25 @@ function rLanc() {
   const resp = el("l-resp").value;
   const cartao = el("l-cartao").value;
   const tipo = el("l-tipo").value;
-  lFil = S.lancamentos.filter(r => {
+  // previstos (compromissos fixos / avulsas não pagas) dos meses visíveis
+  const mesesPrev = mes ? [mes] : getMesesAtivos().filter(k => mesIdx(k) >= mesIdx(mesAtual()));
+  const previstosTodos = mesesPrev.reduce((a, k) => a.concat(getPrevistos(k)), []);
+  lFil = S.lancamentos.concat(previstosTodos).filter(r => {
     if (mes && r.mes!==mes) return false;
     if (cat && r.cat!==cat) return false;
     if (resp && r.resp!==resp) return false;
     if (cartao && (r.cartao||r.pgto)!==cartao) return false;
     if (tipo==="real" && ehProjecao(r)) return false;
     if (tipo==="proj" && !ehProjecao(r)) return false;
+
     if (q && !r.desc.toLowerCase().includes(q) && !r.cat.toLowerCase().includes(q)) return false;
     return true;
   }).sort((a,b) => mesIdx(b.mes)-mesIdx(a.mes) || new Date(b.criadoEm||0)-new Date(a.criadoEm||0));
   lPg = 0;
   setText("l-cnt", lFil.length+" lançamentos");
   setText("l-tot", fmt(sumV(lFil)));
-  setText("l-tot-minha", "Minha parte: " + fmt(sumMinha(lFil)));
+  const nPrev = lFil.filter(r => r._prev);
+  setText("l-tot-minha", "Minha parte: " + fmt(sumMinha(lFil)) + (nPrev.length ? ` · inclui ${fmt(sumV(nPrev))} previstos` : ''));
   rLancPg();
 }
 
@@ -2529,11 +2758,12 @@ function toggleConferido(id) {
 function renderConfResumo() {
   const box = el('l-conf-resumo');
   if (!box || !modoConf) return;
-  const totalFiltro = sumV(lFil);
-  const conferidos = lFil.filter(r => r.conferido);
+  const lReal = lFil.filter(r => !r._prev);   // previstos não estão em nenhuma fatura
+  const totalFiltro = sumV(lReal);
+  const conferidos = lReal.filter(r => r.conferido);
   const totalConf = sumV(conferidos);
   const fatura = parseFloat(el('l-conf-fatura').value);
-  let html = `${conferidos.length}/${lFil.length} conferidos · lançado no filtro: <span style="color:var(--tx)">${fmt(totalFiltro)}</span>`;
+  let html = `${conferidos.length}/${lReal.length} conferidos · lançado no filtro: <span style="color:var(--tx)">${fmt(totalFiltro)}</span>`;
   if (!isNaN(fatura) && fatura > 0) {
     const diff = r2(fatura - totalFiltro);
     if (Math.abs(diff) < 0.01) html += ` · <span class="green">✓ bateu com a fatura!</span>`;
@@ -2561,6 +2791,17 @@ function rLancPg() {
     const isShared = r.resp.includes("/");
     const d = document.createElement("div");
     d.className = "li" + (ehProjecao(r)?" pj":"") + (modoConf && r.conferido ? " conferido":"");
+    if (r._prev) {
+      d.innerHTML = `<div class="li-ico">${CE[r.cat]||"📌"}</div>
+        <div class="li-body"><div class="li-desc">${escHtml(r.desc)} <span style="font-size:10px;color:var(--am);font-weight:600">📌 previsto</span></div>
+        <div class="li-meta">${escHtml(r.cat)} · ${escHtml(r.resp)} · ${r._tipo==='rec' ? 'fixo · ' + escHtml(r.cartao && r.cartao!==r.pgto ? r.pgto+' '+r.cartao : r.pgto) : 'conta avulsa'}${r._origem==='estimado' ? ' · valor estimado' : r._origem==='ajustado' ? ' · valor ajustado' : ''}</div></div>
+        <div class="li-r"><div class="li-val">${r._origem==='estimado' ? '~' : ''}${fmt(r.val)}</div>
+        <div class="li-sub">${isShared ? "sua: "+fmt(minhaParte) : mesLabel(r.mes)}</div></div>
+        ${r._tipo==='rec' ? `<button class="cp-btn-pagar" style="margin-left:6px" onclick="ajustarValorRec('${r._recId}','${r.mes}')">✎</button>` : ''}
+        <button class="cp-btn-pagar" style="margin-left:4px" onclick="${r._tipo==='rec' ? `pagarRecorrente('${r._recId}','${r.mes}')` : `pagarAvulsa('${r._avId}')`}">Pagar</button>`;
+      list.appendChild(d);
+      return;
+    }
     if (!modoConf) d.style.cursor = "pointer";
     d.innerHTML = `${modoConf ? `<div class="li-check" onclick="toggleConferido('${r.id}')" style="font-size:20px;padding-right:6px;cursor:pointer">${r.conferido?'✅':'⬜'}</div>` : ''}<div class="li-ico">${CE[r.cat]||"📦"}</div>
       <div class="li-body"><div class="li-desc">${escHtml(r.desc)}</div>
@@ -2705,7 +2946,7 @@ function rResp() {
       const o=document.createElement("option"); o.value=c; o.text=c; el("r-cartao").appendChild(o);
     });
   }
-  let dados = byM(selResp);
+  let dados = byMP(selResp);
   if (rcat) dados=dados.filter(r=>r.cat===rcat);
   if (rcartao) dados=dados.filter(r=>(r.cartao||r.pgto)===rcartao);
 
@@ -2856,7 +3097,7 @@ function salvar() {
     if (idx>=MESES_SEQ.length) break;
     const mes = MESES_SEQ[idx];
     S.lancamentos.push({
-      id:uid(), mes, data, desc, cat, val:valP, resp, pgto, cartao,
+      id:uid(), mes, data: fixo ? dataNoMes(data, mes) : data, desc, cat, val:valP, resp, pgto, cartao,
       parcela:`${i+1}/${nparc}`, proj: mesIdx(mes) > mesIdx(mesAtual()), grupoId, criadoEm, conferido:false
     });
     criados++;
@@ -2933,13 +3174,27 @@ function rCfgList(k) {
   });
 }
 
+// Recarrega todos os seletores que dependem das listas de Configurações
+// (lançamento rápido, forma de pagamento dos fixos, responsáveis, categorias…)
+function refreshSeletoresCfg() {
+  try {
+    const ql = ['ql-cat','ql-resp','ql-pgto','ql-cartao'].map(id => el(id) && el(id).value);
+    initQL();
+    ['ql-cat','ql-resp','ql-pgto','ql-cartao'].forEach((id, i) => { const e = el(id); if (e && ql[i] && [...e.options].some(o => o.value === ql[i])) e.value = ql[i]; });
+    const f = el('rec-forma'); const fv = f && f.value;
+    fillForma('rec-forma', fv);
+    initContasForm(); if (fv) fillForma('rec-forma', fv);
+    renderContas();
+  } catch (e) { console.warn('refreshSeletoresCfg', e); }
+}
+
 function addCfg(k) {
   const inp = el("ni-"+k);
   const val = inp.value.trim();
   if (!val) return;
   if (S.cfg[k].includes(val)) { toast("Já existe!"); return; }
   S.cfg[k].push(val); S.cfg[k].sort();
-  saveSt(); inp.value=""; rCfgList(k); populateNovo(); populateLancFiltros();
+  saveSt(); inp.value=""; rCfgList(k); populateNovo(); populateLancFiltros(); refreshSeletoresCfg();
   if (k === "bancos" || k === "tiposInv") populateInvForm();
   toast("✓ Adicionado: "+val);
 }
@@ -2947,7 +3202,7 @@ function addCfg(k) {
 function rmCfg(k, i) {
   const name = S.cfg[k][i];
   if (!confirm('Remover "'+name+'"?')) return;
-  S.cfg[k].splice(i,1); saveSt(); rCfgList(k); populateNovo(); populateLancFiltros();
+  S.cfg[k].splice(i,1); saveSt(); rCfgList(k); populateNovo(); populateLancFiltros(); refreshSeletoresCfg();
   if (k === "bancos" || k === "tiposInv") populateInvForm();
   toast("Removido");
 }
@@ -2997,7 +3252,7 @@ function _getContasPendentesNoMes(mes) {
   // Recorrentes ativas que ainda não foram pagas neste mês
   (S.recorrentes||[]).filter(r=>r.ativo).forEach(rec => {
     const pago = (S.recorrentesPagos||[]).find(p => p.recId === rec.id && p.mes === mes);
-    if (!pago) lista.push({ ...rec, tipo: 'rec', chave: rec.id + '::' + mes });
+    if (!pago && recVigenteNoMes(rec, mes) && !lancamentoCorrespondente(rec, mes)) lista.push({ ...rec, val: valorPrevistoRec(rec, mes).val, tipo: 'rec', chave: rec.id + '::' + mes });
   });
   // Avulsas do mês não pagas
   (S.contasAvulsas||[]).filter(c => c.mes === mes && !c.pago).forEach(c => {
@@ -3019,41 +3274,93 @@ function _renderRecorrentes() {
 
   const mes = selContas;
   cont.innerHTML = '';
+  let mostrou = 0;
   recs.forEach(rec => {
     const pago = (S.recorrentesPagos||[]).find(p => p.recId === rec.id && p.mes === mes);
+    if (!pago && !recVigenteNoMes(rec, mes)) return;   // ainda não começou neste mês
+    mostrou++;
+    const pv = valorPrevistoRec(rec, mes);
+    const jaLanc = !pago ? lancamentoCorrespondente(rec, mes) : null;
     const d = document.createElement('div');
-    d.className = 'cp-item' + (pago ? ' pago' : '');
+    d.className = 'cp-item' + ((pago || jaLanc) ? ' pago' : '');
     d.innerHTML = `
       <div class="cp-item-left">
         <div class="cp-item-ico">${CE[rec.cat]||'💸'}</div>
         <div>
           <div class="cp-item-desc">${escHtml(rec.desc)}</div>
-          <div class="cp-item-meta">Para ${escHtml(rec.pessoa)} · todo mês · dia ${rec.dia||'—'}</div>
+          <div class="cp-item-meta"><select onchange="setRecForma('${rec.id}',this.value)" style="background:var(--s2);color:var(--su);border:1px solid var(--b1);border-radius:6px;font-size:11px;padding:2px 4px;max-width:150px">${formaOpcoes().map(v=>{const f=parseForma(v);const sel=(f.pgto===(rec.pgto||'Boleto')&&(f.cartao||null)===(rec.cartao||null))?' selected':'';return `<option value="${v}"${sel}>${f.cartao?f.pgto+' — '+f.cartao:f.pgto}</option>`}).join('')}</select></div>
+          <div class="cp-item-meta">Para ${escHtml(rec.pessoa)} · todo mês · dia ${rec.dia||'—'}${rec.variavel ? ' · variável' : ''}${!pago && pv.origem==='ajustado' ? ' · ajustado p/ este mês' : ''}${!pago && pv.origem==='estimado' ? ' · estimado' : ''}</div>
         </div>
       </div>
       <div class="cp-item-right">
-        <div class="cp-item-val">${fmt(rec.val)}</div>
+        <div class="cp-item-val">${pago ? fmt(pago.val) : jaLanc ? fmt(jaLanc.val) : (pv.origem==='estimado' ? '~' : '') + fmt(pv.val)}</div>
         ${pago
           ? `<div class="cp-item-status pago-badge">✓ pago</div>`
-          : `<button class="cp-btn-pagar" onclick="pagarRecorrente('${rec.id}','${mes}')">Pagar</button>`
+          : jaLanc
+          ? `<div class="cp-item-status pago-badge" title="Encontramos um lançamento com este nome neste mês">✓ já lançado${jaLanc.cartao?' · '+escHtml(jaLanc.cartao):''}</div>`
+          : `<button class="cp-btn-del" title="Ajustar valor deste mês" onclick="ajustarValorRec('${rec.id}','${mes}')">✎</button><button class="cp-btn-pagar" onclick="pagarRecorrente('${rec.id}','${mes}')">${rec.cartao && rec.pgto==='Crédito' ? 'Lançar' : 'Pagar'}</button>`
         }
         <button class="cp-btn-del" onclick="delRecorrente('${rec.id}')">✕</button>
       </div>`;
     cont.appendChild(d);
   });
+  if (!mostrou) cont.innerHTML = `<div class="empty" style="padding:12px;font-size:11px">Nenhum compromisso fixo vigente em ${mesLabel(mes)}</div>`;
+}
+
+// Ajusta o valor de UM compromisso fixo em UM mês (ex.: conta de luz/água que muda todo mês)
+function setRecForma(recId, v) {
+  const rec = (S.recorrentes||[]).find(r => r.id === recId);
+  if (!rec) return;
+  const f = parseForma(v);
+  rec.pgto = f.pgto; rec.cartao = f.cartao;
+  saveSt(); refreshCurrentScreen(); toast('✓ Forma de pagamento: ' + formaLabel(rec));
+}
+function ajustarValorRec(recId, mes) {
+  const rec = (S.recorrentes||[]).find(r => r.id === recId);
+  if (!rec) return;
+  const atual = valorPrevistoRec(rec, mes).val;
+  const input = prompt(`Valor previsto de "${rec.desc}" em ${mesLabel(mes)}:\n(deixe vazio para voltar ao valor padrão de ${fmt(rec.val)})`, atual.toFixed(2));
+  if (input === null) return;
+  if (!S.recorrentesAjustes) S.recorrentesAjustes = {};
+  const key = ajusteRecKey(recId, mes);
+  if (input.trim() === '') {
+    delete S.recorrentesAjustes[key];
+  } else {
+    const v = parseFloat(input.replace(',', '.'));
+    if (!v || v <= 0) { toast('Valor inválido'); return; }
+    S.recorrentesAjustes[key] = r2(v);
+    if (!rec.variavel && Math.abs(v - rec.val) > 0.01 &&
+        confirm(`Usar ${fmt(v)} como novo valor padrão dos próximos meses também?\n(Cancelar = vale só para ${mesLabel(mes)})`)) {
+      rec.val = r2(v);
+      delete S.recorrentesAjustes[key];
+    }
+  }
+  saveSt();
+  renderContas();
+  refreshCurrentScreen();
+  toast('✓ Valor previsto atualizado');
 }
 
 function salvarRecorrente() {
   const desc  = el('rec-desc').value.trim();
   const pessoa = el('rec-pessoa').value;
   const val   = parseFloat(el('rec-val').value);
-  const dia   = el('rec-dia').value.trim() || '1';
+  const dia   = el('rec-dia').value.trim();
   const cat   = el('rec-cat').value;
   if (!desc || !val || !pessoa) { toast('⚠️ Preencha descrição, pessoa e valor'); return; }
+  const diaN = parseInt(dia, 10);
+  if (!diaN || diaN < 1 || diaN > 31) { toast('⚠️ Informe o dia do mês (1 a 31)'); el('rec-dia').focus(); return; }
   if (!S.recorrentes) S.recorrentes = [];
-  S.recorrentes.push({ id: uid(), desc, pessoa, val: r2(val), dia, cat, ativo: true });
+  const forma = parseForma(el('rec-forma') ? el('rec-forma').value : 'Boleto|');
+  const dup = (S.recorrentes||[]).find(r => r.ativo && normDesc(r.desc) === normDesc(desc));
+  if (dup && !confirm(`Já existe um compromisso fixo chamado "${dup.desc}". Cadastrar mesmo assim?`)) return;
+  const variavel = !!(el('rec-variavel') && el('rec-variavel').checked);
+  const inicio = (el('rec-inicio') && el('rec-inicio').value) || mesAtual();
+  S.recorrentes.push({ id: uid(), desc, pessoa, val: r2(val), dia, cat, ativo: true, variavel, inicio, pgto: forma.pgto, cartao: forma.cartao });
   saveSt();
   el('rec-desc').value = ''; el('rec-val').value = ''; el('rec-dia').value = '';
+  if (el('rec-variavel')) el('rec-variavel').checked = false;
+  refreshCurrentScreen();
   _renderRecorrentes();
   _renderContasResumo();
   toast('✓ Compromisso fixo cadastrado!');
@@ -3063,7 +3370,8 @@ function pagarRecorrente(recId, mes) {
   if (!S.recorrentesPagos) S.recorrentesPagos = [];
   const rec = (S.recorrentes||[]).find(r => r.id === recId);
   if (!rec) return;
-  const input = prompt(`Confirmar pagamento para ${rec.pessoa}:`, rec.val.toFixed(2));
+  if (S.recorrentesPagos.some(p => p.recId === recId && p.mes === mes)) { toast('Já está pago neste mês'); return; }
+  const input = prompt(`Confirmar pagamento de "${rec.desc}" (${mesLabel(mes)}) para ${rec.pessoa}:`, valorPrevistoRec(rec, mes).val.toFixed(2));
   if (input === null) return;
   const v = parseFloat(input.replace(',','.'));
   if (!v || v <= 0) return;
@@ -3074,14 +3382,14 @@ function pagarRecorrente(recId, mes) {
   // Guarda o lancId aqui em cima pra poder reverter o status "pago" se esse
   // lançamento for editado/excluído depois (ver delLanc).
   S.lancamentos.push({
-    id: lancId, mes, data: new Date().toISOString().split('T')[0],
+    id: lancId, mes, data: mesToIso(mes, rec.dia),
     desc: rec.desc, cat: rec.cat, val: r2(v), resp: rec.pessoa,
-    pgto: 'Recorrente', cartao: null, parcela: '1/1', proj: false, grupoId: null
+    pgto: rec.pgto || 'Boleto', cartao: rec.cartao || null, parcela: '1/1', proj: false, grupoId: null, origem: 'recorrente'
   });
   saveSt();
   renderContas();
   refreshCurrentScreen();
-  toast(`✓ R$ ${fmt(v)} pago para ${rec.pessoa}!`);
+  toast(rec.cartao && rec.pgto==='Crédito' ? `✓ ${fmt(v)} lançado na fatura ${rec.cartao}` : `✓ ${fmt(v)} pago (${formaLabel(rec)})`);
 }
 
 function delRecorrente(recId) {
@@ -3135,7 +3443,7 @@ function salvarAvulsa() {
   const cat    = el('av-cat').value;
   if (!desc || !val || !pessoa || !mes) { toast('⚠️ Preencha todos os campos'); return; }
   if (!S.contasAvulsas) S.contasAvulsas = [];
-  S.contasAvulsas.push({ id: uid(), desc, pessoa, val: r2(val), mes, data, cat, pago: false, dataPagto: null });
+  S.contasAvulsas.push({ id: uid(), desc, pessoa, val: r2(val), mes, data: dataNoMes(data, mes), cat, pago: false, dataPagto: null });
   saveSt();
   el('av-desc').value = ''; el('av-valor').value = '';
   _renderAvulsas();
@@ -3158,7 +3466,7 @@ function pagarAvulsa(id) {
   // Mesma integração do recorrente: gera um lançamento real pra contar em tudo,
   // e guarda o lancId pra poder reverter o status "pago" se ele for apagado depois.
   S.lancamentos.push({
-    id: lancId, mes: c.mes, data: c.data || new Date().toISOString().split('T')[0],
+    id: lancId, mes: c.mes, data: c.data ? dataNoMes(c.data, c.mes) : new Date().toISOString().split('T')[0],
     desc: c.desc, cat: c.cat, val: r2(v), resp: c.pessoa,
     pgto: 'Avulsa', cartao: null, parcela: '1/1', proj: false, grupoId: null
   });
@@ -3243,7 +3551,10 @@ function initContasForm() {
     (S.cfg.cats||[]).forEach(c => { const o=document.createElement('option');o.value=c;o.text=c;e.appendChild(o); });
   };
   fillPessoa('rec-pessoa'); fillPessoa('av-pessoa');
-  fillCat('rec-cat'); fillCat('av-cat');
+  (function(){ const si = el('rec-inicio'); if (!si) return; si.innerHTML = '';
+    const i0 = Math.max(mesIdx(mesAtual()), 0);
+    MESES_SEQ.slice(i0, i0 + 24).forEach(k => { const o = document.createElement('option'); o.value = k; o.text = mesLabel(k); si.appendChild(o); }); })();
+  fillCat('rec-cat'); fillCat('av-cat'); fillForma('rec-forma');
 
   // Mes selector para avulsa
   const avMes = el('av-mes'); if(!avMes) return;
@@ -3291,6 +3602,7 @@ function openQL(mode) {
   el('ql-cp-fields').style.display = (qlMode === 'cp') ? 'block' : 'none';
   if (qlMode === 'cp') {
     fillQLMes();
+    el('ql-dia').value = new Date().getDate();
     el('ql-parcelado').checked = false;
     el('ql-nparc-wrap').style.display = 'none';
     el('ql-nparc').value = 2;
@@ -3376,7 +3688,7 @@ function qlSalvar() {
       const mes = MESES_SEQ[idx];
       S.contasAvulsas.push({
         id: uid(), desc: nparc > 1 ? `${desc} (${i+1}/${nparc})` : desc,
-        pessoa: resp, val: valP, mes, data, cat, pago: false, dataPagto: null,
+        pessoa: resp, val: valP, mes, data: mesToIso(mes, parseInt(el('ql-dia').value, 10) || new Date().getDate()), cat, pago: false, dataPagto: null,
         parcela: nparc > 1 ? `${i+1}/${nparc}` : null, grupoId
       });
       criados++;
@@ -3547,7 +3859,7 @@ function startApp() {
   renderDash = function(mes) {
     _baseRD(mes);
     _updateDashCp(mes);
-    const devAreceber = calcDevedores(byM(mes));
+    const devAreceber = calcDevedores(byMP(mes));
     (S.reembolsosPagos||[]).filter(r=>r.mesRef===mes).forEach(rp => {
       if (devAreceber[rp.pessoa]) devAreceber[rp.pessoa].total -= rp.val;
     });
