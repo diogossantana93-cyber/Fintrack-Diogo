@@ -467,6 +467,7 @@ input,select,button{font-family:var(--ff)}
   <div class="w">
 
     <!-- Painel de Atividade — pra você saber onde parou e o que falta bater com a fatura -->
+    <div class="card" id="cats-aviso" style="display:none;border-color:rgba(124,106,245,.4);background:rgba(124,106,245,.07)"></div>
     <div class="card" id="d-inv-alert" style="display:none;border-color:rgba(251,191,36,.4);background:rgba(251,191,36,.06)"></div>
     <div class="card" id="d-audit" style="display:none;border-color:rgba(251,191,36,.4);background:rgba(251,191,36,.06)"></div>
     <div class="card" id="ultima-atividade-card" style="display:none;padding:0;overflow:hidden">
@@ -821,8 +822,9 @@ input,select,button{font-family:var(--ff)}
       </div>
       <div class="fg2">
         <div class="fg"><label class="fl">Categoria *</label><select class="fc" id="n-cat"></select></div>
-        <div class="fg"><label class="fl">Responsável *</label><select class="fc" id="n-resp"></select></div>
+        <div class="fg"><label class="fl">Subcategoria</label><select class="fc" id="n-cat-sub"></select></div>
       </div>
+      <div class="fg"><label class="fl">Responsável *</label><select class="fc" id="n-resp"></select></div>
       <div class="fg2">
         <div class="fg"><label class="fl">Forma Pgto</label><select class="fc" id="n-pgto" onchange="syncCartao();atualizarMesIniPadrao()"></select></div>
         <div class="fg"><label class="fl">Cartão</label><select class="fc" id="n-cartao" onchange="atualizarMesIniPadrao()"></select></div>
@@ -1014,7 +1016,10 @@ input,select,button{font-family:var(--ff)}
         <div class="fg"><label class="fl">Vence em</label><input class="fc" id="av-data" type="date"></div>
         <div class="fg"><label class="fl">De quem é *</label><select class="fc" id="av-pessoa"></select></div>
       </div>
-      <div class="fg"><label class="fl">Categoria</label><select class="fc" id="av-cat"></select></div>
+      <div class="fg2">
+        <div class="fg"><label class="fl">Categoria</label><select class="fc" id="av-cat"></select></div>
+        <div class="fg"><label class="fl">Subcategoria</label><select class="fc" id="av-cat-sub"></select></div>
+      </div>
       <button class="btnp" onclick="salvarAvulsa()">✓ Cadastrar</button>
     </div>
     <div id="fx-step2" style="display:none">
@@ -1030,9 +1035,10 @@ input,select,button{font-family:var(--ff)}
         <div class="fg"><label class="fl" id="rec-parc-lbl">Por quantos meses?</label><input class="fc" id="rec-parcelas" type="number" min="2" max="480" placeholder="vazio = sem fim" inputmode="numeric"></div>
         <div class="fg"><label class="fl" id="rec-ini-lbl">Este é o mês nº</label><input class="fc" id="rec-parcela-ini" type="number" min="1" value="1" inputmode="numeric"></div>
       </div>
+      <div class="fg"><label class="fl">De quem é *</label><select class="fc" id="rec-pessoa"></select></div>
       <div class="fg2">
-        <div class="fg"><label class="fl">De quem é *</label><select class="fc" id="rec-pessoa"></select></div>
         <div class="fg"><label class="fl">Categoria</label><select class="fc" id="rec-cat"></select></div>
+        <div class="fg"><label class="fl">Subcategoria</label><select class="fc" id="rec-cat-sub"></select></div>
       </div>
       <div class="fg2">
         <div class="fg"><label class="fl">Como paga</label><select class="fc" id="rec-forma"></select></div>
@@ -1084,8 +1090,9 @@ input,select,button{font-family:var(--ff)}
     </div>
     <div class="fg2">
       <div class="fg"><label class="fl">Categoria</label><select class="fc" id="el-cat"></select></div>
-      <div class="fg"><label class="fl">Responsável</label><select class="fc" id="el-resp"></select></div>
+      <div class="fg"><label class="fl">Subcategoria</label><select class="fc" id="el-cat-sub"></select></div>
     </div>
+    <div class="fg"><label class="fl">Responsável</label><select class="fc" id="el-resp"></select></div>
     <div class="fg2">
       <div class="fg"><label class="fl">Pagamento</label><select class="fc" id="el-pgto"></select></div>
       <div class="fg"><label class="fl">Cartão</label><select class="fc" id="el-cartao"></select></div>
@@ -1172,9 +1179,9 @@ input,select,button{font-family:var(--ff)}
       <div id="ql-fat-hint" style="font-size:11px;color:var(--su);margin-top:4px;line-height:1.4"></div>
     </div>
     <!-- Categoria chips (top 8) -->
-    <div class="fg">
-      <label class="fl">Categoria</label>
-      <select class="fc" id="ql-cat"></select>
+    <div class="fg2">
+      <div class="fg"><label class="fl">Categoria</label><select class="fc" id="ql-cat"></select></div>
+      <div class="fg"><label class="fl">Subcategoria</label><select class="fc" id="ql-cat-sub"></select></div>
     </div>
     <!-- Campos exclusivos de "Conta a Pagar" -->
     <div id="ql-cp-fields" style="display:none">
@@ -1323,10 +1330,24 @@ function dataToMes(dataStr) {
 }
 
 const SK = "ft_v5";
-const DEF_CATS = ["Alimentação","Alimentação Serviço","Assinaturas","Combustível",
-  "Cuidados Pessoais","Despesas Empresa","Despesas Gerais","Despesas Veículo",
-  "Educação","Estacionamento Serviço","Internet","Lazer","Moradia","Outros",
-  "Presentes","Saúde","Supermercado","Suplementos","Transporte","Uber","Viagem"];
+// Estrutura padrão: categoria = grupo; subcategoria = detalhe. Quem já tinha dados é migrado (migrarCategoriasV2).
+const TAXONOMIA = {
+  'Casa': ['🏠', ['Aluguel','Financiamento do imóvel','Condomínio','Luz','Água','Gás','Internet','IPTU','Manutenção e reparos','Móveis e eletro','Diarista']],
+  'Alimentação': ['🍽️', ['Supermercado','Restaurantes e lanches','Delivery','Padaria']],
+  'Transporte': ['🚗', ['Combustível','Uber e 99','Estacionamento','Pedágio','Manutenção do veículo','Seguro do veículo','IPVA e licenciamento','Financiamento do veículo','Transporte público']],
+  'Serviço': ['💼', ['Alimentação','Combustível','Estacionamento','Pedágio','Transporte','Material e despesas']],
+  'Saúde': ['🏥', ['Plano de saúde','Consultas','Farmácia','Exames','Suplementos']],
+  'Educação': ['📚', ['Escola','Cursos','Material escolar']],
+  'Lazer': ['🎉', ['Passeios e eventos','Streaming e assinaturas','Hobbies']],
+  'Viagem': ['✈️', ['Passagens','Hospedagem','Passeios']],
+  'Cuidados Pessoais': ['💇', ['Academia','Cabelo e estética']],
+  'Vestuário': ['👕', ['Roupas','Calçados']],
+  'Presentes': ['🎁', []],
+  'Financeiro': ['🏦', ['Tarifas e anuidades','Juros e multas','Impostos']],
+  'Outros': ['📦', []]
+};
+const DEF_CATS = Object.keys(TAXONOMIA);
+function defaultSubcats() { const o = {}; Object.keys(TAXONOMIA).forEach(c => { if (TAXONOMIA[c][1].length) o[c] = TAXONOMIA[c][1].slice(); }); return o; }
 const DEF_RESPS = ["Ademar","Camila","Dani","Diego","Diogo","Diogo/Camila","Diogo/Diego","Junior","Pai"];
 const DEF_CARTOES = ["Bradesco","C&A","Dinheiro","Mercado Pago","Nubank","Pix"];
 const DEF_PGTOS = ["Boleto","Crédito","Débito","Dinheiro","Pix"];
@@ -1351,7 +1372,7 @@ function defaultState() {
     recorrentes: [],
     recorrentesPagos: [],
     cfg: {
-      cats: [...DEF_CATS], resps: [...DEF_RESPS],
+      cats: [...DEF_CATS], subcats: defaultSubcats(), catsRev: 2, resps: [...DEF_RESPS],
       cartoes: [...DEF_CARTOES], pgtos: [...DEF_PGTOS],
       bancos: [...DEF_BANCOS], tiposInv: [...DEF_TIPOS_INV]
     }
@@ -1440,6 +1461,7 @@ const CE = {
   "Internet":"🌐","Suplementos":"💊","Cuidados Pessoais":"💇","Despesas Empresa":"💼",
   "Despesas Gerais":"📋","Outros":"📦","Presentes":"🎁","Estacionamento Serviço":"🅿️"
 };
+Object.keys(TAXONOMIA).forEach(k => { CE[k] = TAXONOMIA[k][0]; });
 // ── SUBCATEGORIAS ──
 // Estrutura: lançamento/fixo/avulsa guardam cat (principal) + sub (opcional, '' = sem).
 // S.cfg.subcats = { "Serviço": ["Combustível","Pedágio"], ... }. Os seletores usam UM campo só:
@@ -1448,32 +1470,49 @@ const SUBSEP = '›';
 function subsDe(cat) { return (S.cfg && S.cfg.subcats && S.cfg.subcats[cat]) || []; }
 function catLabel(r) { return r.sub ? r.cat + ' › ' + r.sub : r.cat; }
 function catVal(cat, sub) { return sub ? cat + SUBSEP + sub : cat; }
-function lerCat(id) {
-  const e = el(id); const v = (e && e.value) || '';
+function lerCat(id) {   // categoria em #id e subcategoria em #id-sub (dois campos)
+  const e = el(id); let v = (e && e.value) || '';
+  const sb = el(id + '-sub');
   const i = v.indexOf(SUBSEP);
-  return i < 0 ? { cat: v, sub: '' } : { cat: v.slice(0, i), sub: v.slice(i + 1) };
+  if (i >= 0) return { cat: v.slice(0, i), sub: v.slice(i + 1) };   // formato antigo "Cat›Sub"
+  return { cat: v, sub: (sb && sb.value) || '' };
 }
 function casaCat(r, v) {   // filtro: "Cat" pega a categoria toda; "Cat›Sub" só a subcategoria
   if (!v) return true;
   const i = v.indexOf(SUBSEP);
   return i < 0 ? r.cat === v : (r.cat === v.slice(0, i) && (r.sub || '') === v.slice(i + 1));
 }
+function fillSubSel(id, subSel) {   // só mostra as subcategorias da categoria escolhida
+  const sb = el(id + '-sub'), ce = el(id); if (!sb || !ce) return;
+  const cat = ce.value, subs = subsDe(cat).slice();
+  if (subSel && cat && !subs.includes(subSel)) subs.push(subSel);
+  const manter = subSel !== undefined ? subSel : sb.value;
+  sb.innerHTML = '';
+  if (!subs.length) {
+    const o = document.createElement('option'); o.value = ''; o.text = 'Sem subcategorias'; sb.appendChild(o);
+    sb.disabled = true; return;
+  }
+  sb.disabled = false;
+  const o0 = document.createElement('option'); o0.value = ''; o0.text = '— escolher (opcional) —'; sb.appendChild(o0);
+  subs.forEach(x => { const o = document.createElement('option'); o.value = x; o.text = x; sb.appendChild(o); });
+  sb.value = subs.includes(manter) ? manter : '';
+}
 function fillCatSel(id, cat, sub) {
   const e = el(id); if (!e) return;
-  const atual = cat !== undefined ? catVal(cat, sub || '') : e.value;
+  const atual = cat !== undefined ? cat : e.value;
+  const subAtual = cat !== undefined ? (sub || '') : (el(id + '-sub') ? el(id + '-sub').value : '');
   e.innerHTML = '';
   const cats = (S.cfg.cats || []).slice();
   if (cat && !cats.includes(cat)) cats.push(cat);
-  cats.forEach(c => {
-    const subs = subsDe(c).slice();
-    if (c === cat && sub && !subs.includes(sub)) subs.push(sub);
-    if (!subs.length) { const o = document.createElement('option'); o.value = c; o.text = c; e.appendChild(o); return; }
-    const g = document.createElement('optgroup'); g.label = (CE[c] || '') + ' ' + c;
-    const o0 = document.createElement('option'); o0.value = c; o0.text = c + ' (geral)'; g.appendChild(o0);
-    subs.forEach(sb => { const o = document.createElement('option'); o.value = catVal(c, sb); o.text = '↳ ' + sb; g.appendChild(o); });
-    e.appendChild(g);
-  });
+  cats.forEach(c => { const o = document.createElement('option'); o.value = c; o.text = ((CE[c] || '') + ' ' + c).trim(); e.appendChild(o); });
   if ([...e.options].some(o => o.value === atual)) e.value = atual;
+  e.onchange = () => fillSubSel(id);
+  fillSubSel(id, subAtual);
+}
+function setCatSel(id, cat, sub) {   // escolhe categoria + subcategoria nos dois campos
+  const e = el(id); if (!e) return;
+  if (![...e.options].some(o => o.value === cat)) return;
+  e.value = cat; fillSubSel(id, sub || '');
 }
 function opcoesCatFiltro(lista) {   // categorias que existem nos dados + subcategorias usadas
   const m = {};
@@ -1595,7 +1634,78 @@ function normalizeState(s) {
   if (!s.rendaExtra) s.rendaExtra = {};
   if (!Array.isArray(s.lancamentos)) s.lancamentos = [];
   if (typeof s.salary !== 'number') s.salary = 0;
+  try { migrarCategoriasV2(s); } catch (e) { console.warn('migrarCategoriasV2', e); }
   return s;
+}
+// ── Reorganização das categorias (v2): junta redundâncias, move para subcategorias, guarda cópia para desfazer ──
+const CAT_MAP_V2 = {
+  'Moradia': ['Casa', ''], 'Internet': ['Casa', 'Internet'],
+  'Supermercado': ['Alimentação', 'Supermercado'],
+  'Alimentação Serviço': ['Serviço', 'Alimentação'], 'Estacionamento Serviço': ['Serviço', 'Estacionamento'], 'Despesas Empresa': ['Serviço', ''],
+  'Combustível': ['Transporte', 'Combustível'], 'Despesas Veículo': ['Transporte', ''], 'Uber': ['Transporte', 'Uber e 99'],
+  'Assinaturas': ['Lazer', 'Streaming e assinaturas'], 'Suplementos': ['Saúde', 'Suplementos'], 'Despesas Gerais': ['Outros', '']
+};
+const CAT_INFER_V2 = {
+  'Casa': [[/\b(luz|energia|enel|eletropaulo)\b/, 'Luz'], [/\b(agua|sabesp)\b/, 'Água'], [/condominio/, 'Condomínio'], [/iptu/, 'IPTU'], [/\b(gas|comgas|ultragaz)\b/, 'Gás'], [/internet|fibra|provedor/, 'Internet'], [/aluguel/, 'Aluguel'], [/diarista|faxina/, 'Diarista']],
+  'Transporte': [[/posto|combust|shell|ipiranga/, 'Combustível'], [/\buber\b|\b99\b/, 'Uber e 99'], [/estacion|park/, 'Estacionamento'], [/pedagio|sem parar|conectcar/, 'Pedágio'], [/ipva|licenciamento/, 'IPVA e licenciamento'], [/seguro/, 'Seguro do veículo'], [/financiamento|parcela do carro/, 'Financiamento do veículo'], [/oficina|mecanic|pneu|revisao/, 'Manutenção do veículo'], [/metro|onibus|bilhete/, 'Transporte público']],
+  'Alimentação': [[/ifood|ifd|99food|rappi/, 'Delivery'], [/padaria/, 'Padaria'], [/mercado|atacad|carrefour|assai|supermerc/, 'Supermercado'], [/restaur|lanche|pizza|burger|grill|sorvet|cafe/, 'Restaurantes e lanches']],
+  'Saúde': [[/farmac|drog|raia/, 'Farmácia'], [/plano|unimed|amil/, 'Plano de saúde'], [/consulta|medic|dent/, 'Consultas'], [/exame|laborat/, 'Exames']],
+  'Educação': [[/escola|colegio|mensalidade/, 'Escola'], [/curso|udemy/, 'Cursos']],
+  'Lazer': [[/netflix|spotify|prime|youtube|disney|hbo|assinatura/, 'Streaming e assinaturas']],
+  'Cuidados Pessoais': [[/academia|smart ?fit/, 'Academia'], [/cabel|barbear|salao|manicure/, 'Cabelo e estética']]
+};
+function _normTxt(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+function inferirSub(cat, desc, validas) {
+  const regras = CAT_INFER_V2[cat]; if (!regras) return '';
+  const t = _normTxt(desc);
+  for (const [re, sb] of regras) if (re.test(t) && validas.includes(sb)) return sb;
+  return '';
+}
+function migrarCategoriasV2(s) {
+  const cfg = s.cfg; if (!cfg || cfg.catsRev >= 2) return;
+  cfg.cats = cfg.cats || [...DEF_CATS]; cfg.subcats = cfg.subcats || {};
+  const antes = { cats: cfg.cats.slice(), subcats: JSON.parse(JSON.stringify(cfg.subcats)), itens: [] };
+  const cats = new Set(), subs = {};
+  Object.keys(TAXONOMIA).forEach(c => { cats.add(c); subs[c] = TAXONOMIA[c][1].slice(); });
+  const addSub = (c, x) => { if (!x) return; subs[c] = subs[c] || []; if (!subs[c].some(y => y.toLowerCase() === x.toLowerCase())) subs[c].push(x); };
+  cfg.cats.forEach(c => {
+    const m = CAT_MAP_V2[c], alvo = m ? m[0] : c;
+    cats.add(alvo); (cfg.subcats[c] || []).forEach(x => addSub(alvo, x)); if (m) addSub(alvo, m[1]);
+  });
+  let mudou = 0;
+  ['lancamentos', 'recorrentes', 'contasAvulsas'].forEach(col => (s[col] || []).forEach((r, i) => {
+    if (!r.cat) return;
+    const c0 = r.cat, s0 = r.sub || '', m = CAT_MAP_V2[c0];
+    const c1 = m ? m[0] : c0; let s1 = s0 || (m ? m[1] : '');
+    cats.add(c1);
+    if (!s1) s1 = inferirSub(c1, r.desc, subs[c1] || []);
+    addSub(c1, s1);
+    if (c1 !== c0 || s1 !== s0) { antes.itens.push([col, r.id || null, i, c0, s0]); r.cat = c1; r.sub = s1; mudou++; }
+  }));
+  const ordem = Object.keys(TAXONOMIA);
+  cfg.cats = [...cats].sort((a, b) => { const ia = ordem.indexOf(a), ib = ordem.indexOf(b); return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib) || a.localeCompare(b, 'pt-BR'); });
+  Object.keys(subs).forEach(c => { subs[c].sort((a, b) => a.localeCompare(b, 'pt-BR')); if (!subs[c].length) delete subs[c]; });
+  cfg.subcats = subs; cfg.catsRev = 2;
+  cfg.catsAviso = { novo: true, mudou, backup: antes };
+}
+function renderAvisoCats() {
+  const b = el('cats-aviso'); if (!b) return;
+  const a = S.cfg && S.cfg.catsAviso;
+  if (!a || !a.backup) { b.style.display = 'none'; return; }
+  b.style.display = 'block';
+  b.innerHTML = `<div style="font-size:13px;font-weight:700;margin-bottom:4px">🗂️ Organizamos suas categorias</div>
+    <div style="font-size:12px;color:var(--su);line-height:1.5;margin-bottom:10px">Juntamos categorias parecidas em grupos com subcategorias (ex.: Luz e Água dentro de <b>Casa</b>) e acrescentamos algumas que faltavam. ${a.mudou} lançamento(s)/fixo(s) mudaram de lugar. Valores e datas não foram mexidos.</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="cfg-btn" style="width:auto;padding:8px 14px" onclick="catsAvisoOk()">Está bom</button><button class="cfg-btn" style="width:auto;padding:8px 14px;background:var(--s2);color:var(--su)" onclick="navTo('pg-cfg')">Ver categorias</button><button class="cfg-btn" style="width:auto;padding:8px 14px;background:var(--s2);color:var(--su)" onclick="desfazerReorgCats()">Desfazer</button></div>`;
+}
+function catsAvisoOk() { delete S.cfg.catsAviso; saveSt(); renderAvisoCats(); }
+function desfazerReorgCats() {
+  const a = S.cfg.catsAviso; if (!a || !a.backup) return;
+  if (!confirm('Voltar às categorias como estavam antes da organização?\n\nOs lançamentos feitos depois continuam, só com a categoria de agora.')) return;
+  const b = a.backup;
+  b.itens.forEach(([col, id, i, c0, s0]) => { const arr = S[col] || []; const r = id ? arr.find(x => x.id === id) : arr[i]; if (r) { r.cat = c0; r.sub = s0; } });
+  S.cfg.cats = b.cats.slice(); S.cfg.subcats = JSON.parse(JSON.stringify(b.subcats));
+  _todosItensCat().forEach(r => { if (r.cat && !S.cfg.cats.includes(r.cat)) S.cfg.cats.push(r.cat); if (r.cat && r.sub) { const x = (S.cfg.subcats[r.cat] = S.cfg.subcats[r.cat] || []); if (!x.includes(r.sub)) x.push(r.sub); } });
+  delete S.cfg.catsAviso; _refreshCats(); renderAvisoCats(); toast('✓ Categorias restauradas');
 }
 
 function initLocalState() {
@@ -3864,11 +3974,13 @@ function sugerirCatResp(desc) {
   }
   if (melhor && nota >= 0.5) return { cat: melhor.cat, sub: melhor.sub || '', resp: melhor.resp };
   const t = normDesc(desc), cats = S.cfg.cats, tem = c => cats.includes(c) ? c : null;
-  const regras = [[/metro|bilhete|uber|99 ?app|taxi/, 'Transporte'], [/posto|combustiv|shell|ipiranga/, 'Combustível'], [/estacion|park/, 'Despesas Veículo'],
-    [/mercado|atacad|nagumo|supermerc|carrefour|assai|extra/, 'Supermercado'], [/farmac|drog|pague menos|raia/, 'Saúde'],
-    [/netflix|spotify|prime|railway|assinatura|youtube|apple|google|openai|claude/, 'Assinaturas'],
-    [/padaria|restaur|grill|pizza|lanche|cafe|sorvet|bacio|ifood|ifd|99food|burger|bar /, 'Alimentação Serviço']];
-  for (const [re, c] of regras) if (re.test(t) && tem(c)) return { cat: c, resp: 'Diogo' };
+  const regras = [[/uber|99 ?app|taxi/, 'Transporte', 'Uber e 99'], [/metro|bilhete/, 'Transporte', 'Transporte público'],
+    [/posto|combustiv|shell|ipiranga/, 'Transporte', 'Combustível'], [/estacion|park/, 'Transporte', 'Estacionamento'],
+    [/ifood|ifd|99food|rappi/, 'Alimentação', 'Delivery'], [/padaria/, 'Alimentação', 'Padaria'],
+    [/mercado|atacad|nagumo|supermerc|carrefour|assai|extra/, 'Alimentação', 'Supermercado'], [/farmac|drog|pague menos|raia/, 'Saúde', 'Farmácia'],
+    [/netflix|spotify|prime|railway|assinatura|youtube|apple|google|openai|claude/, 'Lazer', 'Streaming e assinaturas'],
+    [/restaur|grill|pizza|lanche|cafe|sorvet|bacio|burger|bar /, 'Alimentação', 'Restaurantes e lanches']];
+  for (const [re, c, sb] of regras) if (re.test(t) && tem(c)) return { cat: c, sub: subsDe(c).includes(sb) ? sb : '', resp: 'Diogo' };
   return { cat: tem('Outros') || cats[0], resp: 'Diogo' };
 }
 function tokensDesc(t) { return [...new Set(normDesc(t).split(' ').filter(x => x.length >= 3 && !/^\d+$/.test(x)))]; }
@@ -4098,7 +4210,9 @@ function rCfgList(k) {
 function refreshSeletoresCfg() {
   try {
     const ql = ['ql-cat','ql-resp','ql-pgto','ql-cartao'].map(id => el(id) && el(id).value);
+    const qlSub = el('ql-cat-sub') ? el('ql-cat-sub').value : '';
     initQL();
+    if (ql[0]) setCatSel('ql-cat', ql[0], qlSub);
     ['ql-cat','ql-resp','ql-pgto','ql-cartao'].forEach((id, i) => { const e = el(id); if (e && ql[i] && [...e.options].some(o => o.value === ql[i])) e.value = ql[i]; });
     const f = el('rec-forma'); const fv = f && f.value;
     fillForma('rec-forma', fv);
@@ -4803,7 +4917,7 @@ function qlFill(desc, cat, resp) {
   el('ql-sugestoes').innerHTML = '';
   // Pré-selecionar categoria e resp nos selects expandidos
   const catEl = el('ql-cat');
-  for(let i=0;i<catEl.options.length;i++) if(catEl.options[i].value===cat){catEl.selectedIndex=i;break;}
+  { const k = String(cat).indexOf(SUBSEP); setCatSel('ql-cat', k < 0 ? cat : cat.slice(0, k), k < 0 ? '' : cat.slice(k + 1)); }
   const respEl = el('ql-resp');
   for(let i=0;i<respEl.options.length;i++) if(respEl.options[i].value===resp){respEl.selectedIndex=i;break;}
 }
@@ -4882,7 +4996,7 @@ function initQL() {
     arr.forEach(v => { const o=document.createElement('option');o.value=v;o.text=v;e.appendChild(o); });
     if (def) for(let i=0;i<e.options.length;i++) if(e.options[i].value===def){e.selectedIndex=i;break;}
   };
-  fillCatSel('ql-cat'); if ([...el('ql-cat').options].some(o => o.value === 'Alimentação')) el('ql-cat').value = 'Alimentação';
+  fillCatSel('ql-cat'); setCatSel('ql-cat', 'Alimentação', '');
   setOpts('ql-resp', S.cfg.resps, 'Diogo');
   const ult = S.cfg.ultimoCartao || { pgto: 'Crédito', cartao: 'Nubank' };
   setOpts('ql-pgto', S.cfg.pgtos, ult.pgto);
@@ -5054,6 +5168,7 @@ let _appStarted = false;
 function startApp() {
   if (_appStarted) return; // protege contra dupla-inicialização (ex: reconexão do Firestore)
   _appStarted = true;
+  if (S.cfg.catsAviso && S.cfg.catsAviso.novo) { delete S.cfg.catsAviso.novo; try { saveSt(); } catch (e) {} }   // grava a reorganização uma vez
 
   renderNav();
   init();
@@ -5074,6 +5189,7 @@ function startApp() {
     if (recEl) recEl.textContent = totalRec > 0.01 ? fmt(totalRec) : 'R$\u00a00,00';
     _updateBadges();
     try { renderAtalhos(mes); } catch (e) { console.warn('atalhos', e); }
+    try { renderAvisoCats(); } catch (e) { console.warn('avisoCats', e); }
   };
   renderDash(selDash); // re-render com override ativo
 
