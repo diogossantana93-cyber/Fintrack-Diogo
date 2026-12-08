@@ -1341,6 +1341,7 @@ const TAXONOMIA = {
   'Lazer': ['🎉', ['Passeios e eventos','Streaming e assinaturas','Hobbies']],
   'Viagem': ['✈️', ['Passagens','Hospedagem','Passeios']],
   'Cuidados Pessoais': ['💇', ['Academia','Cabelo e estética']],
+  'Filhos': ['👶', ['Cuidadora','Escola','Saúde','Roupas e calçados','Atividades','Lazer e festas']],
   'Vestuário': ['👕', ['Roupas','Calçados']],
   'Presentes': ['🎁', []],
   'Financeiro': ['🏦', ['Tarifas e anuidades','Juros e multas','Impostos']],
@@ -1462,6 +1463,21 @@ const CE = {
   "Despesas Gerais":"📋","Outros":"📦","Presentes":"🎁","Estacionamento Serviço":"🅿️"
 };
 Object.keys(TAXONOMIA).forEach(k => { CE[k] = TAXONOMIA[k][0]; });
+// Ícone de qualquer categoria (inclusive as que você cria): escolhido por você > padrão > palpite pelo nome > 🏷️
+const EMOJIS_CAT = ['👶','🧒','🏠','🛒','🍽️','🚗','⛽','🏥','💊','📚','🎓','🎉','✈️','💼','💇','🏋️','👕','🎁','🐾','🙏','🏦','📱','💡','🔧','🎮','🏖️','🧸','🍼','📦','🏷️'];
+const _EMO_PALPITE = [[/filh|crianc|bebe|infan|nen[eé]/, '👶'], [/pet|cachorr|gato|racao/, '🐾'], [/escola|curso|faculdade|estudo|educ/, '📚'], [/mercado|compras/, '🛒'], [/saude|medic|farmac|remedio/, '🏥'], [/carro|veic|auto|moto/, '🚗'], [/casa|moradia|aluguel/, '🏠'], [/viag|passeio|ferias/, '✈️'], [/lazer|festa|divers/, '🎉'], [/roupa|vestu|calcado/, '👕'], [/invest/, '📈'], [/imposto|taxa|banco|financ/, '🏦'], [/presente/, '🎁'], [/trabalho|servic|empresa/, '💼'], [/beleza|cabelo|estetic/, '💇'], [/academia|esporte|fitness/, '🏋️'], [/igreja|dizimo|doac|caridade/, '🙏'], [/assinatura|streaming|app/, '📱']];
+function emojiCat(c) {
+  const mine = S && S.cfg && S.cfg.emojis && S.cfg.emojis[c]; if (mine) return mine;
+  if (CE[c]) return CE[c];
+  const t = String(c).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  for (const [re, e] of _EMO_PALPITE) if (re.test(t)) return e;
+  return '🏷️';
+}
+function aplicarEmojisCats() {
+  if (!S || !S.cfg) return;
+  const em = S.cfg.emojis || {};
+  (S.cfg.cats || []).forEach(c => { if (em[c]) CE[c] = em[c]; else if (!CE[c]) CE[c] = emojiCat(c); });
+}
 // ── SUBCATEGORIAS ──
 // Estrutura: lançamento/fixo/avulsa guardam cat (principal) + sub (opcional, '' = sem).
 // S.cfg.subcats = { "Serviço": ["Combustível","Pedágio"], ... }. Os seletores usam UM campo só:
@@ -1499,6 +1515,7 @@ function fillSubSel(id, subSel) {   // só mostra as subcategorias da categoria 
 }
 function fillCatSel(id, cat, sub) {
   const e = el(id); if (!e) return;
+  aplicarEmojisCats();
   const atual = cat !== undefined ? cat : e.value;
   const subAtual = cat !== undefined ? (sub || '') : (el(id + '-sub') ? el(id + '-sub').value : '');
   e.innerHTML = '';
@@ -1635,6 +1652,7 @@ function normalizeState(s) {
   if (!Array.isArray(s.lancamentos)) s.lancamentos = [];
   if (typeof s.salary !== 'number') s.salary = 0;
   try { migrarCategoriasV2(s); } catch (e) { console.warn('migrarCategoriasV2', e); }
+  if (!s.cfg.emojis || typeof s.cfg.emojis !== 'object') s.cfg.emojis = {};
   return s;
 }
 // ── Reorganização das categorias (v2): junta redundâncias, move para subcategorias, guarda cópia para desfazer ──
@@ -4279,6 +4297,7 @@ function aplicarModelo(nome) {
 }
 function renderCatCfg() {
   const cont = el('cl-cats'); if (!cont) return;
+  aplicarEmojisCats();
   const sugs = sugestoesCat();
   let h = `<div style="font-size:12px;color:var(--su);line-height:1.5;margin-bottom:10px">📁 <b>Categoria</b> é o grupo (ex.: <i>Casa</i>). <b>Subcategoria</b> é o detalhe dentro dele (ex.: <i>Luz</i>, <i>Água</i>). Nos relatórios você vê o total do grupo e abre para ver cada detalhe.</div>`;
   h += sugs.map(sg => `<div style="background:rgba(124,106,245,.08);border:1px solid rgba(124,106,245,.35);border-radius:12px;padding:10px 12px;margin-bottom:10px">
@@ -4288,7 +4307,8 @@ function renderCatCfg() {
   S.cfg.cats.forEach((c, i) => {
     const subs = subsDe(c), pode = S.cfg.cats.length > 1;
     h += `<div class="cfg-item" style="flex-direction:column;align-items:stretch;gap:8px;padding:10px 12px">
-      <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:13px;font-weight:700">${CE[c] || '📁'} ${escHtml(c)} <span style="color:var(--mu);font-weight:400;font-size:11px">· ${usosCat(c)} lançamento(s)</span></span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:13px;font-weight:700"><button type="button" title="Trocar o ícone" onclick="toggleEmojiCat(${i})" style="background:var(--s3);border:1px solid var(--b2);border-radius:8px;padding:2px 7px;font-size:15px;cursor:pointer;margin-right:4px">${CE[c] || '📁'}</button>${escHtml(c)} <span style="color:var(--mu);font-weight:400;font-size:11px">· ${usosCat(c)} lançamento(s)</span></span></div>
+      <div id="emo-${i}" style="display:none;flex-wrap:wrap;gap:6px;background:var(--s2);border:1px solid var(--b2);border-radius:10px;padding:8px">${EMOJIS_CAT.map(e => `<button type="button" onclick="setEmojiCat(${i},'${e}')" style="background:none;border:1px solid var(--b2);border-radius:8px;padding:4px 7px;font-size:18px;cursor:pointer">${e}</button>`).join('')}</div>
       ${subs.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px">${subs.map((sb, j) => `<span style="display:inline-flex;align-items:center;gap:6px;background:var(--s3);border:1px solid var(--b2);border-radius:14px;padding:4px 6px 4px 10px;font-size:12px">${escHtml(sb)}<span style="color:var(--mu);font-size:10px">${usosCat(c, sb)}</span><button title="Remover subcategoria" onclick="rmSubIdx(${i},${j})" style="background:none;border:none;color:var(--su);cursor:pointer;font-size:13px;padding:0 4px">✕</button></span>`).join('')}</div>` : ''}
       <details style="font-size:12px;color:var(--su)"><summary style="cursor:pointer;padding:2px 0;color:var(--ac);font-weight:600">＋ Adicionar detalhe · mais opções</summary><div style="display:flex;flex-direction:column;gap:6px;padding-top:8px">
         <div class="cfg-add" style="margin:0"><input class="cfg-inp" id="ns-${i}" placeholder="${subs.length ? 'Outro detalhe…' : 'Ex.: ' + (c === 'Moradia' || c === 'Casa' ? 'Luz' : 'Combustível')}" onkeydown="if(event.key==='Enter')addSub(${i})"><button class="cfg-btn" onclick="addSub(${i})">+</button></div>
@@ -4298,6 +4318,12 @@ function renderCatCfg() {
   });
   h += `<details style="margin-top:10px;font-size:12px;color:var(--su)"><summary style="cursor:pointer">✨ Começar com um modelo pronto</summary><div style="display:flex;flex-wrap:wrap;gap:6px;padding-top:8px">${Object.keys(MODELOS_CAT).map(n => `<button class="cfg-btn" style="width:auto;padding:8px 12px;background:var(--s2);color:var(--tx)" onclick="aplicarModelo('${n}')">${n}: ${MODELOS_CAT[n].slice(0, 3).join(', ')}…</button>`).join('')}</div></details>`;
   cont.innerHTML = h;
+}
+function toggleEmojiCat(i) { const b = el('emo-' + i); if (b) b.style.display = b.style.display === 'flex' ? 'none' : 'flex'; }
+function setEmojiCat(i, e) {
+  const c = S.cfg.cats[i]; if (!c) return;
+  (S.cfg.emojis = S.cfg.emojis || {})[c] = e; CE[c] = e;
+  _refreshCats(); toast('✓ Ícone de "' + c + '" atualizado');
 }
 function addSub(i) {
   const c = S.cfg.cats[i]; const inp = el('ns-' + i); const v = (inp.value || '').trim();
@@ -5168,6 +5194,7 @@ let _appStarted = false;
 function startApp() {
   if (_appStarted) return; // protege contra dupla-inicialização (ex: reconexão do Firestore)
   _appStarted = true;
+  try { aplicarEmojisCats(); } catch (e) {}
   if (S.cfg.catsAviso && S.cfg.catsAviso.novo) { delete S.cfg.catsAviso.novo; try { saveSt(); } catch (e) {} }   // grava a reorganização uma vez
 
   renderNav();
@@ -5421,6 +5448,7 @@ function anVer(cat, sub, mes) {   // abre Lançamentos já filtrado naquele mês
   if (sub === '__sem') toast('Mostrando toda a categoria (inclui subcategorias)');
 }
 function refreshCurrentScreen() {
+  try { aplicarEmojisCats(); } catch (e) {}
   if (!_appStarted) return;
   populateLancFiltros();
   renderDash(selDash);
